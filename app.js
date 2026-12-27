@@ -476,7 +476,7 @@ function install() {
 }
 
 /* ---------- Reloj en marcha ---------- */
-let fired = new Map(), hid = null, rx = '', reps = 0, tapAt = 0, now0 = '', tpl = '';
+let fired = new Map(), hid = null, rx = '', reps = 0, tapAt = 0, now0 = '';
 const now = () => Date.now();
 const saveRun = () => store('run', S ? { S, rot, hid, reps, rx } : null);
 
@@ -508,7 +508,7 @@ function size() {
   r.classList.toggle('rot', rot);
   r.style.width = rot ? h + 'px' : ''; r.style.height = rot ? w + 'px' : '';
   r.classList.toggle('land', rot || w > h);
-  tpl = ''; if (r.hidden) return;
+  if (r.hidden) return;
   if ($('res')) fitBig(); else { paint(); frame(); }
 }
 
@@ -554,15 +554,15 @@ function paint() {
   const txt = g.txt || c.txt || '';
   r.classList.toggle('txt', !!txt && showTxt);
   const firstW = S.segs.find(s => s.k !== 'prep');
-  let ph = g.st || g.lab, sub = g.st ? g.lab : '', rd = '';
+  let ph = g.st || g.lab, sub = g.st ? g.lab : '', rd = g.r && g.R ? `ronda ${g.r} de ${g.R}` : '';
   if (g.k === 'prep') { sub = [nameOf(c), firstW.st].filter(Boolean).join(': '); }
-  if (g.r && g.R) rd = `${g.r}<small>/${g.R}</small>`;
   if (g.S > 1 && g.set) sub = [sub, `bloque ${g.set} de ${g.S}`].filter(Boolean).join(', ');
-  if (g.tap === 'round') rd = g.R ? `${Math.min(n + 1, g.R)}<small>/${g.R}</small>` : `${n}<em>${n === 1 ? 'ronda' : 'rondas'}</em>`;
-  if (g.tap === 'lap') rd = n ? `${n}<em>${n === 1 ? 'vuelta' : 'vueltas'}</em>` : '';
+  if (g.tap === 'round') rd = g.R ? `ronda ${Math.min(n + 1, g.R)} de ${g.R}` : plural(n, 'ronda');
+  if (g.tap === 'lap') rd = n ? plural(n, 'vuelta') : '';
   if (did) { ph = 'Descansa'; sub = `Hecho en ${f(Math.floor(S.log.find(l => l.i === S.i).e / 1000))}`; }
   if (g.b != null && c.blocks.length > 1) sub = [`Bloque ${g.b + 1} de ${c.blocks.length}`, sub].filter(Boolean).join('. ');
-  $('phase').textContent = pz ? 'En pausa' : ph; $('sub').textContent = pz ? [ph, sub].filter(Boolean).join('. ') : sub; $('round').innerHTML = rd;
+  sub = [sub, rd].filter(Boolean).join(', ').replace(/^./, x => x.toUpperCase());
+  $('phase').textContent = pz ? 'En pausa' : ph; $('sub').textContent = pz ? [ph, sub].filter(Boolean).join('. ') : sub;
   $('tools').innerHTML = (txt ? tool('txt', 'txt', 'Ver la pizarra', showTxt, 'ltxt') : '') + tool('mute', Au.mute ? 'mute' : 'snd', Au.mute ? 'Activar sonido' : 'Silenciar', Au.mute) + (innerWidth < innerHeight ? tool('rot', 'turn', 'Girar la pantalla', rot) : '')
     + (document.fullscreenEnabled ? tool('full', 'full', 'Pantalla completa', !!document.fullscreenElement) : '') + tool('lock', 'lock', locked ? 'Mantén pulsado para desbloquear' : 'Bloquear los toques', locked);
   const main = pz ? 'Seguir' : g.k === 'prep' ? 'Empezar ya' : did ? 'Pausa' : g.tap === 'next' && !nx ? 'Terminé' : MAIN[g.tap] || 'Pausa';
@@ -570,7 +570,7 @@ function paint() {
   strip(g);
   $('ctl').innerHTML = pz ? `<button class="main" data-a="main">Seguir</button><button data-a="prev">${ico('prev')}Atrás</button><button data-a="skip">${ico('next')}Saltar</button><button data-a="redo">${ico('again')}Reiniciar</button><button data-a="stop">${ico('stop')}Terminar</button>`
     : (n && g.tap ? `<button data-a="undo" aria-label="Deshacer el último toque">${ico('undo')}</button>` : '') + `<button class="main" data-a="main">${main}</button>` + (main === 'Pausa' ? '' : `<button data-a="pause" aria-label="Pausa">${ico('pause')}</button>`);
-  board(g, n, txt);
+  board(txt);
   const pe = $('phase');
   for (const k of [1, .84, .7, .58, .48]) { pe.style.fontSize = ''; if (k < 1) pe.style.fontSize = parseFloat(getComputedStyle(pe).fontSize) * k + 'px'; if (pe.scrollHeight <= pe.clientHeight + parseFloat(getComputedStyle(pe).fontSize) * .3) break; }
   now0 = ''; frame();
@@ -585,22 +585,12 @@ function strip(g) {
   el.innerHTML = a.map(o => `<i class="${o.x.k === 'rest' ? 'rest' : ''} ${o.i < S.i ? 'past' : o.i === S.i ? 'now' : ''}" style="flex-grow:${o.x.d || 60}"></i>`).join('')
     + (only && g.d && g.k !== 'prep' ? S.log.filter(l => l.i === S.i).map(l => `<u style="left:${l.e / g.d / 10}%"></u>`).join('') : '');
 }
-function board(g, n, txt) {
-  const b = $('board');
-  if (txt) {
-    const ls = txt.split('\n'), long = Math.max(...ls.map(x => x.length), 8);
-    b.innerHTML = `<pre>${esc(txt)}</pre>`;
-    b.firstChild.style.fontSize = Math.max(17, Math.min(46, b.clientWidth / Math.min(long, 24) / .54, b.clientHeight / ls.length / 1.4)) + 'px';
-    return;
-  }
-  const nx = S.segs.slice(S.i + 1).find(s => s.k === 'work');
-  let big = '', cap = '';
-  if (g.k === 'rest' && g.R > 1) { big = g.R - g.r; cap = big === 1 ? 'queda por hacer' : 'quedan por hacer'; if (!big) big = ''; }
-  if (g.k === 'work') {
-    if (g.tap === 'round' && !g.R) { big = n; cap = n === 1 ? 'ronda completa' : 'rondas completas'; }
-    else if (g.R > 1) { big = g.tap === 'round' ? g.R - n : g.R - g.r; cap = big === 1 ? 'queda después de este' : 'quedan después de este'; if (g.tap === 'round') cap = big === 1 ? 'ronda para acabar' : 'rondas para acabar'; if (!big) { big = ''; cap = ''; } }
-  }
-  b.innerHTML = big !== '' ? `<div class="big">${big}</div><div class="cap">${cap}</div>` : '';
+function board(txt) {
+  const b = $('board'); b.hidden = !txt; if (!txt) { b.textContent = ''; return; }
+  const ls = txt.split('\n'), long = Math.max(...ls.map(x => x.length), 8), h = $('run').classList.contains('land') ? b.clientHeight : $('run').clientHeight * .3;
+  b.innerHTML = `<pre>${esc(txt)}</pre>`;
+  let f = Math.max(17, Math.min(40, b.clientWidth / Math.min(long, 24) / .54, h / ls.length / 1.4));
+  for (;; f = Math.max(15, f - 2)) { b.firstChild.style.fontSize = f + 'px'; if (f <= 15 || b.scrollHeight <= b.clientHeight + 1) break; }
 }
 function info(t) {
   const g = E.seg(S), nx = S.segs[S.i + 1], e = E.el(S, t) / 1000, rem = E.remaining(S, t), sp = g.tap === 'round' || g.tap === 'lap' ? E.splits(S, S.i) : [];
@@ -619,46 +609,57 @@ function info(t) {
 function paintClock() {
   const r = $('run'); r.className = 'clock' + (r.classList.contains('land') ? ' land' : '') + (rot ? ' rot' : '');
   $('phase').textContent = new Date().toLocaleDateString('es-ES', { weekday: 'long' }).replace(/^./, c => c.toUpperCase()); $('sub').textContent = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
-  $('round').textContent = ''; $('next').textContent = ''; $('strip').hidden = true; $('board').textContent = '';
+  $('next').textContent = ''; $('strip').hidden = true; board('');
   $('tools').innerHTML = (innerWidth < innerHeight ? tool('rot', 'turn', 'Girar la pantalla', rot) : '') + (document.fullscreenEnabled ? tool('full', 'full', 'Pantalla completa', !!document.fullscreenElement) : '');
-  $('ctl').className = 'ctl'; $('ctl').innerHTML = `<button class="main" data-a="close" style="background:var(--mat2);color:var(--chalk)">Salir</button>`;
+  $('ctl').className = 'ctl'; $('ctl').innerHTML = `<button class="main" data-a="close">Salir</button>`;
   now0 = ''; frame();
 }
 
-/* Las cifras se estiran (ancho de la letra) para llenar todo el hueco. */
-const probe = document.createElement('div'); probe.className = 'digits'; probe.style.cssText = 'visibility:hidden;font-size:100px;left:0;top:0;transform:none';
-function fit(html) {
-  const key = html.replace(/\d/g, '0'), box = $('mid'), w = box.clientWidth, h = box.clientHeight, d = $('digits');
-  if (key + w + 'x' + h === tpl) return;
-  tpl = key + w + 'x' + h;
-  if (!w || !h) { tpl = ''; return; }
-  box.append(probe); probe.innerHTML = key;
-  const wide = x => { probe.style.fontStretch = x + '%'; return probe.offsetWidth; }, a = wide(75), b = wide(100), c = wide(125);
-  probe.remove();
-  const top = h / .7, fs = Math.min(top, w / a * 100), need = w / fs * 100;
-  const st = need <= a ? 75 : need < b ? 75 + 25 * (need - a) / (b - a) : need < c ? 100 + 25 * (need - b) / (c - b) : 125;
-  d.style.fontSize = Math.floor(fs * .985) + 'px'; d.style.fontStretch = st.toFixed(1) + '%';
+/* Cifras de siete segmentos, como las del reloj de un box: los apagados se adivinan y los encendidos brillan.
+   Dos azules para la ronda (o UP y dn, según suba o baje) y el tiempo en rojo. */
+const SEG = (() => {
+  const h = (y) => `M12 ${y}l10-10H78l10 10l-10 10H22z`, v = (x, y) => `M${x} ${y}l10 10V${y + 66}l-10 10l-10-10V${y + 10}z`;
+  return { a: h(10), b: v(90, 12), c: v(90, 92), d: h(170), e: v(10, 92), f: v(10, 12), g: h(90) };
+})();
+const LIT = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', U: 'bcdef', P: 'abefg', d: 'bcdeg', n: 'ceg', ' ': '' };
+const lit = k => [...k].map(x => SEG[x]).join('');
+function leds(str) {
+  let x = 0, o = '';
+  for (const ch of str) {
+    if (ch === ':') { o += `<circle class="on" cx="${x + 1}" cy="58" r="12"/><circle class="on" cx="${x + 1}" cy="122" r="12"/>`; x += 28; continue; }
+    o += `<g transform="translate(${x} 0)"><path class="off" d="${lit('abcdefg')}"/><path class="on" d="${lit(LIT[ch])}"/></g>`; x += 126;
+  }
+  return { o, w: x - 26 };
 }
-document.fonts?.ready.then(() => { tpl = ''; now0 = ''; if (!$('run').hidden) frame(); });
-
+/* En una fila o en dos, lo que dé cifras más grandes en el hueco que haya. */
+function led(blue, time) {
+  const w = $('mid').clientWidth, h = $('mid').clientHeight, T = leds(time), B = blue == null ? null : leds(blue), sl = 16;
+  const row = (B ? B.w + 66 : 0) + T.w + sl, col = Math.max(T.w, B ? B.w : 0) + sl, k1 = Math.min(w / row, h / 180), k2 = B ? Math.min(w / col, h / 416) : 0, two = k2 > k1;
+  const W = two ? col : row, H = two ? 416 : 180, k = Math.max(k1, k2) * .985, at = (c, g, x, y) => `<g class="${c}" transform="translate(${x + sl} ${y}) skewX(-5)">${g.o}</g>`;
+  $('digits').innerHTML = `<span class="vh">${time}</span><svg viewBox="0 0 ${W} ${H}" width="${Math.floor(W * k)}" height="${Math.floor(H * k)}" aria-hidden="true">${B ? at('bl', B, two ? (col - sl - B.w) / 2 : 0, 0) : ''}${at('tm', T, two || !B ? 0 : B.w + 66, two ? 236 : 0)}</svg>`;
+}
+const two = n => String(Math.min(99, n)).padStart(2, '0'), mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${two(s % 60)}`;
+function blue(g, n) {
+  if (g.k === 'prep') return '  ';
+  if (g.tap === 'round') return two(g.R ? Math.min(n + 1, g.R) : n);
+  if (g.tap === 'lap' && n) return two(n);
+  return g.r ? two(g.r) : g.up || g.d == null ? 'UP' : 'dn';
+}
 let info0 = '';
 function frame() {
   if ($('run').hidden) return;
   const t = now();
   if (clk) {
-    const d = new Date(t), s = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}<small>:${String(d.getSeconds()).padStart(2, '0')}</small>`;
-    if (s !== now0) { now0 = s; fit(s); $('digits').innerHTML = s; }
+    const d = new Date(t), s = [d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(':');
+    if (s !== now0) { now0 = s; led(null, s); }
     return;
   }
   if (!S || S.end != null) return;
   runCues(t);
   if (E.tick(S, t)) { saveRun(); if (S.end != null) return ended(); return paint(); }
-  const g = E.seg(S), e = E.el(S, t), v = E.shown(S, t);
-  let s = g.d != null && g.d < 60 ? String(v) : f(v);
-  if (g.dec) s += `<small>.${Math.floor(Math.max(0, e) / 100) % 10}</small>`;
-  if (s !== now0) { now0 = s; fit(g.d != null && g.d < 60 ? (g.d > 9 ? '00' : '0') : s); $('digits').innerHTML = s; }
+  const g = E.seg(S), e = E.el(S, t), s = mmss(E.shown(S, t)), bl = blue(g, E.count(S));
+  if (bl + s !== now0) { now0 = bl + s; led(bl, s); }
   const left = g.d != null ? Math.max(0, 1 - e / (g.d * 1000)) : 1 - (e % 60000) / 60000;
-  $('fill').style.transform = `scaleY(${left.toFixed(4)})`;
   $('strip').style.setProperty('--left', left.toFixed(4));
   $('run').classList.toggle('last', g.d != null && S.p == null && left > 0 && g.d * 1000 - e <= 3000);
   const inf = info(t); if (inf !== info0 || !$('next').innerHTML) { info0 = inf; $('next').innerHTML = inf; }
@@ -704,8 +705,8 @@ function paintEnd() {
   const x = itemOf(shown || hid), live = !shown && S; if (!x) return closeRun();
   const run = $('run'), top = run.scrollTop, keep = document.activeElement?.id;
   run.classList.remove('prep', 'work', 'rest', 'did', 'paused', 'last', 'clock', 'txt', 'pop'); run.classList.add('end');
-  document.querySelector('.face').hidden = true; $('fill').hidden = true;
-  let el = $('res'); if (!el) { el = document.createElement('div'); el.id = 'res'; $('fill').after(el); }
+  document.querySelector('.face').hidden = true;
+  let el = $('res'); if (!el) { el = document.createElement('div'); el.id = 'res'; run.prepend(el); }
   const rows = Array.isArray(x.rows) ? x.rows : [], max = Math.max(...rows.map(r => +r.v || 0), .001), ask = live && E.result(S).ask;
   const times = rows.length > 1 && rows.every(r => !r.t) ? Math.min(...rows.map(r => r.v)) : null;
   const rec = x.n && !x.cap ? hist().filter(h => h.n === x.n && !h.cap && h.id !== x.id) : [];
@@ -726,7 +727,7 @@ function fitBig() {
   const r = b.clientWidth / b.scrollWidth;
   if (r < 1) b.style.fontSize = Math.floor(parseFloat(getComputedStyle(b).fontSize) * r) + 'px';
 }
-function leaveEnd() { $('res')?.remove(); document.querySelector('.face').hidden = false; $('fill').hidden = false; $('run').classList.remove('end'); }
+function leaveEnd() { $('res')?.remove(); document.querySelector('.face').hidden = false; $('run').classList.remove('end'); }
 function updateRec() { const x = itemOf(hid); if (x && S) { Object.assign(x, record()); put(x); saveRun(); } paintEnd(); }
 
 /* ---------- Toques ---------- */
@@ -756,11 +757,11 @@ const act = {
   redo() { const old = S; cancelCues(); start(old.cfg); toast('Reiniciado', ['Deshacer', () => { cancelCues(true); S = old; saveRun(); paint(); }], 6000); },
   stop() { if (S.t0 == null) return closeRun(); E.finish(S, now()); saveRun(); ended(); },
   mute() { Au.mute = !Au.mute; Au.level(); if (Au.mute) try { speaker?.cancel(); } catch {} paint(); },
-  rot() { rot = !rot; size(); saveRun(); }, txt() { showTxt = !showTxt; tpl = ''; paint(); },
+  rot() { rot = !rot; size(); saveRun(); }, txt() { showTxt = !showTxt; paint(); },
   full() { (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(() => {}); }, lock() { locked = true; paint(); toast('Bloqueado. Mantén pulsado el candado para soltarlo.', null, 2500); },
   close() { if (S) V.ed = null; leaveEnd(); closeRun(); },
   reps(v) { reps = Math.max(0, Math.min(999, reps + +v)); updateRec(); }, rx(v) { const x = itemOf(shown || hid); x.rx = x.rx === v ? '' : v; if (!shown) rx = x.rx; put(x); paintEnd(); },
-  reopen() { const x = itemOf(hid); if (x) del(x); hid = null; reps = 0; leaveEnd(); E.reopen(S); tapAt = now(); Wake.on(); saveRun(); tpl = ''; paint(); loop(); },
+  reopen() { const x = itemOf(hid); if (x) del(x); hid = null; reps = 0; leaveEnd(); E.reopen(S); tapAt = now(); Wake.on(); saveRun(); paint(); loop(); },
   repeat() { const c = copy(modern(itemOf(shown || hid).cfg)); leaveEnd(); start(c); },
   delh() { const x = itemOf(shown || hid); del(x); leaveEnd(); closeRun(); toast('Entreno borrado', ['Deshacer', () => { undel(x); draw(); }], 6000); },
   copy() {
