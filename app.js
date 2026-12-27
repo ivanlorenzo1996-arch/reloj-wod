@@ -80,9 +80,9 @@ function say(c) {
   switch (c.m) {
     case 'fortime': return c.cap ? `El reloj sube y se para solo en ${f(c.cap)}.` : 'El reloj sube hasta que tú lo pares.';
     case 'amrap': return c.blocks > 1 ? `${c.blocks} AMRAP de ${f(c.dur)}${c.rest ? ` con ${f(c.rest)} de descanso` : ' seguidos'}. Un toque por ronda.` : 'El reloj baja. Un toque por ronda y te dice a qué ritmo vas.';
-    case 'emom': return `Una salida cada ${f(c.every)}, ${c.rounds} veces. Toca al acabar y verás cuánto descansas.`;
+    case 'emom': return `Una salida cada ${f(c.every)}, ${c.rounds} veces. Toca «Hecho» al acabar y verás cuánto descansas.`;
     case 'tabata': case 'intervals': return `${c.rounds} intervalos de ${f(c.work)}${c.rest ? ` con ${f(c.rest)} de descanso` : ''}${c.sets > 1 ? `, ${c.sets} bloques` : ''}. Tras el último no hay descanso.`;
-    case 'ratio': return 'Toca al acabar la ronda y el descanso se calcula solo con lo que has tardado.';
+    case 'ratio': return 'Toca «Descansar» al acabar la ronda y el descanso se calcula solo con lo que has tardado.';
     case 'combo': return 'Los bloques van uno detrás de otro sin que tengas que tocar nada.';
     case 'stopwatch': return 'Empieza sin cuenta previa. Cada toque marca una vuelta.';
   }
@@ -353,7 +353,7 @@ function edView() {
   const c = edCfg(), blk = V.ed.b != null, sv = !blk && V.ed.sid && items.some(x => x.id === V.ed.sid);
   return `<div class="ed solo"><div class="head"><button class="ic" data-a="back" aria-label="Volver">${ico('back')}</button><h1>${esc(blk ? E.names[c.m] : nameOf(c))}</h1>${blk ? '' : `<button class="ic" data-a="share" aria-label="Compartir este WOD">${ico('share')}</button><button class="ic ${sv ? 'on' : ''}" data-a="star" aria-pressed="${!!sv}" aria-label="${sv ? 'Quitar de Mis WODs' : 'Guardar en Mis WODs'}">${ico('star')}</button>`}</div>
     <div class="body"><p class="say" id="say">${esc(say(c))}</p><div class="fields" id="fields">${fieldsHTML()}</div></div>
-    <div class="foot"><div class="in"><div class="sum" id="sum">${sumHTML(c)}</div>${blk ? `<button class="btn w" data-a="back">Listo</button>` : `<button class="btn p" data-a="start">Empezar</button>`}</div></div></div>`;
+    <div class="foot"><div class="in"><div class="sum" id="sum">${sumHTML(c)}</div>${blk ? `<button class="btn w" data-a="back">Listo</button>` : `<button class="btn p" data-a="start">Ir al reloj</button>`}</div></div></div>`;
 }
 function fieldsHTML() {
   const c = edCfg(), blk = V.ed.b != null;
@@ -457,7 +457,7 @@ function gotView() {
   return `<div class="ed solo"><div class="head"><button class="ic" data-a="gotx" aria-label="Volver">${ico('back')}</button><span class="lb">Te han pasado un WOD</span></div>
     <div class="body got"><h1>${esc(nameOf(c))}</h1><p class="say">${esc(c.name ? head(c) : desc(c))}</p>${tx ? `<pre>${esc(tx)}</pre>` : ''}${c.m === 'combo' ? `<div class="list">${c.blocks.map(b => `<div class="li"><div><b>${E.names[b.m]}</b><br><span>${esc([desc(b), b.txt || b.st].filter(Boolean).join('. ').replace(/\n/g, ', '))}</span></div></div>`).join('')}</div>` : ''}
       <div class="two"><button class="btn sm" data-a="gotsave" aria-pressed="${!!sv}">${sv ? 'Guardado' : 'Guardar'}</button><button class="btn sm" data-a="goted">Ajustar</button></div></div>
-    <div class="foot"><div class="in"><div class="sum">${sumHTML(c)}</div><button class="btn p" data-a="gotgo">Empezar</button></div></div></div>`;
+    <div class="foot"><div class="in"><div class="sum">${sumHTML(c)}</div><button class="btn p" data-a="gotgo">Ir al reloj</button></div></div></div>`;
 }
 
 /* ---------- Instalar: en Android lo ofrece el navegador; en iPhone solo se puede explicar ---------- */
@@ -478,19 +478,30 @@ function install() {
 /* ---------- Reloj en marcha ---------- */
 let fired = new Map(), hid = null, rx = '', reps = 0, tapAt = 0, now0 = '';
 const now = () => Date.now();
-const saveRun = () => store('run', S ? { S, rot, hid, reps, rx } : null);
+const saveRun = () => store('run', S && !S.w ? { S, rot, hid, reps, rx } : null);
 
+/* Primero el reloj parado, para colocar el móvil. No corre nada hasta tocar «Listo». */
+let from = null;
 function start(cfg) {
   if (cfg.m === 'clock') return openClock();
   if (!E.compile(cfg).length) return toast('Añade al menos un bloque.');
-  Au.unlock(); Wake.on();
-  const { name, ...rest } = cfg;
-  store('last', cfg); if (!name) store('cfg.' + cfg.m, rest);
-  cancelCues(true);
-  S = E.create(copy(cfg), cfg.m === 'stopwatch' ? 0 : set.prep, now());
-  hid = null; rx = ''; reps = 0; locked = false; showTxt = false; clk = false; shown = null; tapAt = now();
-  if (!set.prep && cfg.m !== 'stopwatch') { Au.play('go'); vib('go'); }
+  Au.unlock(); Wake.on(); cancelCues(true);
+  const t = now();
+  S = { ...E.create(copy(cfg), 0, t), p: t, w: true };
+  hid = null; rx = ''; reps = 0; locked = false; showTxt = false; clk = false; shown = null; tapAt = t;
   openRun(); saveRun();
+}
+const prepOf = c => c.m === 'stopwatch' ? 0 : set.prep;
+function go() {
+  const t = now(), c = S.cfg, { name, ...rest } = c;
+  if (t - tapAt < 450) return;
+  Au.unlock(); Wake.again();
+  store('last', c); if (!name) store('cfg.' + c.m, rest);
+  if (from && V.got === from) V.got = V.sid = null;
+  from = null; cancelCues(true);
+  S = E.create(copy(c), prepOf(c), t); tapAt = t;
+  if (!prepOf(c)) { Au.play('go'); vib('go'); }
+  saveRun(); paint();
 }
 function openRun() {
   $('run').hidden = false; $('app').inert = true; $('run').append($('toast'));
@@ -541,16 +552,16 @@ function runCues(t) {
   }
 }
 
-const MAIN = { round: '+1 ronda', finish: 'Terminé', done: 'Hecho', next: 'A descansar', lap: 'Vuelta' };
+const MAIN = { round: '+1 ronda', finish: 'Terminé', done: 'Hecho', next: 'Descansar', lap: 'Vuelta' };
 /* Todo lo que solo cambia con un evento (tramo, toque, pausa). */
 function paint() {
   const r = $('run');
   if (clk) return paintClock();
   if (!S) return;
   if (S.end != null) return paintEnd();
-  const g = E.seg(S), n = E.count(S), did = g.tap === 'done' && n > 0, nx = S.segs[S.i + 1], pz = S.p != null, c = S.cfg;
+  const g = E.seg(S), n = E.count(S), did = g.tap === 'done' && n > 0, nx = S.segs[S.i + 1], wt = !!S.w, pz = S.p != null && !wt, c = S.cfg;
   for (const k of ['prep', 'work', 'rest']) r.classList.toggle(k, g.k === k);
-  r.classList.toggle('did', did); r.classList.toggle('paused', pz); r.classList.remove('end', 'clock');
+  r.classList.toggle('did', did); r.classList.toggle('paused', pz); r.classList.toggle('wait', wt); r.classList.remove('end', 'clock');
   const txt = g.txt || c.txt || '';
   r.classList.toggle('txt', !!txt && showTxt);
   const firstW = S.segs.find(s => s.k !== 'prep');
@@ -562,14 +573,17 @@ function paint() {
   if (did) { ph = 'Descansa'; sub = `Hecho en ${f(Math.floor(S.log.find(l => l.i === S.i).e / 1000))}`; }
   if (g.b != null && c.blocks.length > 1) sub = [`Bloque ${g.b + 1} de ${c.blocks.length}`, sub].filter(Boolean).join('. ');
   sub = [sub, rd].filter(Boolean).join(', ').replace(/^./, x => x.toUpperCase());
+  if (wt) { ph = nameOf(c); sub = c.name ? head(c) : desc(c); }
   $('phase').textContent = pz ? 'En pausa' : ph; $('sub').textContent = pz ? [ph, sub].filter(Boolean).join('. ') : sub;
   $('tools').innerHTML = (txt ? tool('txt', 'txt', 'Ver la pizarra', showTxt, 'ltxt') : '') + tool('mute', Au.mute ? 'mute' : 'snd', Au.mute ? 'Activar sonido' : 'Silenciar', Au.mute) + (innerWidth < innerHeight ? tool('rot', 'turn', 'Girar la pantalla', rot) : '')
-    + (document.fullscreenEnabled ? tool('full', 'full', 'Pantalla completa', !!document.fullscreenElement) : '') + tool('lock', 'lock', locked ? 'Mantén pulsado para desbloquear' : 'Bloquear los toques', locked);
-  const main = pz ? 'Seguir' : g.k === 'prep' ? 'Empezar ya' : did ? 'Pausa' : g.tap === 'next' && !nx ? 'Terminé' : MAIN[g.tap] || 'Pausa';
+    + (document.fullscreenEnabled ? tool('full', 'full', 'Pantalla completa', !!document.fullscreenElement) : '') + (wt ? '' : tool('lock', 'lock', locked ? 'Mantén pulsado para desbloquear' : 'Bloquear los toques', locked));
+  /* La pausa va siempre a la derecha. Lo que cierra el WOD o se salta algo nunca es el botón azul. */
+  const ends = g.tap === 'finish' || g.tap === 'next' && !nx || g.tap === 'round' && g.R && n + 1 >= g.R && !nx;
+  const doit = did ? '' : g.k === 'prep' ? 'Empezar ya' : ends ? 'Terminé' : MAIN[g.tap] || '', big = doit && !ends && g.k !== 'prep';
   $('ctl').className = 'ctl' + (pz ? ' pz' : '');
   strip(g);
-  $('ctl').innerHTML = pz ? `<button class="main" data-a="main">Seguir</button><button data-a="prev">${ico('prev')}Atrás</button><button data-a="skip">${ico('next')}Saltar</button><button data-a="redo">${ico('again')}Reiniciar</button><button data-a="stop">${ico('stop')}Terminar</button>`
-    : (n && g.tap ? `<button data-a="undo" aria-label="Deshacer el último toque">${ico('undo')}</button>` : '') + `<button class="main" data-a="main">${main}</button>` + (main === 'Pausa' ? '' : `<button data-a="pause" aria-label="Pausa">${ico('pause')}</button>`);
+  $('ctl').innerHTML = wt ? `<button data-a="leave" aria-label="Volver">${ico('back')}</button><button class="main" data-a="main">Listo</button>` : pz ? `<button class="main" data-a="main">Seguir</button><button data-a="prev">${ico('prev')}Atrás</button><button data-a="skip"${nx ? '' : ' disabled'}>${ico('next')}Saltar</button><button data-a="redo">${ico('again')}Reiniciar</button><button data-a="stop">${ico('stop')}Terminar</button>`
+    : (n && g.tap ? `<button data-a="undo" aria-label="Deshacer el último toque">${ico('undo')}</button>` : '') + (doit ? `<button class="${big ? 'main' : 'alt'}" data-a="main">${doit}</button>` : '') + `<button class="${big ? 'alt' : 'main'}" data-a="pause">Pausa</button>`;
   board(txt);
   const pe = $('phase');
   for (const k of [1, .84, .7, .58, .48]) { pe.style.fontSize = ''; if (k < 1) pe.style.fontSize = parseFloat(getComputedStyle(pe).fontSize) * k + 'px'; if (pe.scrollHeight <= pe.clientHeight + parseFloat(getComputedStyle(pe).fontSize) * .3) break; }
@@ -595,7 +609,8 @@ function board(txt) {
 function info(t) {
   const g = E.seg(S), nx = S.segs[S.i + 1], e = E.el(S, t) / 1000, rem = E.remaining(S, t), sp = g.tap === 'round' || g.tap === 'lap' ? E.splits(S, S.i) : [];
   let l = '';
-  if (sp.length) {
+  if (S.w) l = prepOf(S.cfg) ? `Cuenta previa de ${prepOf(S.cfg)} s` : '';
+  else if (sp.length) {
     l = `Última ${f(sp[sp.length - 1])}`;
     if (g.tap === 'round' && !g.R && g.d && sp.length > 1) l += `, vas para ${Math.floor(sp.length * g.d / (S.log.filter(x => x.i === S.i).at(-1).e / 1000))}`;
     else if (sp.length > 1) l += `, media ${f(sp.reduce((a, b) => a + b, 0) / sp.length)}`;
@@ -603,7 +618,7 @@ function info(t) {
   else if (!nx && S.segs.length > 2 && g.k === 'work') l = 'Es el último';
   const multi = S.segs.filter(s => s.k !== 'prep').length > 1;
   const tot = g.k === 'prep' ? E.total(S.segs.slice(1)) : null;
-  const r = g.k === 'prep' ? (tot && multi ? `Total ${f(tot)}` : '') : g.up && g.d && !multi ? `Límite ${f(g.d)}` : multi && rem != null ? `Quedan ${f(rem)}` : multi || g.d && !g.up ? `Llevas ${f(Math.floor(E.elapsed(S, t) / 1000))}` : '';
+  const r = S.w ? (g.up && g.d && !multi ? `Límite ${f(g.d)}` : multi && rem != null ? `Total ${f(rem)}` : '') : g.k === 'prep' ? (tot && multi ? `Total ${f(tot)}` : '') : g.up && g.d && !multi ? `Límite ${f(g.d)}` : multi && rem != null ? `Quedan ${f(rem)}` : multi || g.d && !g.up ? `Llevas ${f(Math.floor(E.elapsed(S, t) / 1000))}` : '';
   return `<span>${esc(l)}</span><span>${r}</span>`;
 }
 function paintClock() {
@@ -672,22 +687,28 @@ try {
   w.onmessage = () => { if (document.hidden) frame(); };
 } catch { setInterval(() => { if (document.hidden) frame(); }, 250); }
 
+/* Tocar el reloj, en cualquier modo: pausa o sigue. Nunca termina ni cuenta nada. */
+function toggle() {
+  const t = now(); if (S.w || t - tapAt < 450) return;
+  tapAt = t; S.p == null ? pauseNow() : resumeNow();
+}
+function pauseNow() { E.pause(S, now()); cancelCues(); vib('tap'); saveRun(); S.end != null ? ended() : paint(); }
+function resumeNow() { Au.unlock(); Wake.again(); E.resume(S, now()); vib('tap'); saveRun(); paint(); }
 function mainTap() {
+  if (S.w) return go();
   const t = now();
-  if (S.p != null) { Au.unlock(); Wake.again(); E.resume(S, t); saveRun(); return paint(); }
-  const g = E.seg(S);
   if (t - tapAt < 450) return;
   tapAt = t;
+  if (S.p != null) return resumeNow();
+  const g = E.seg(S);
   if (g.k === 'prep') { cancelCues(); E.skip(S, t); Au.play('go'); vib('go'); saveRun(); return paint(); }
-  const had = E.count(S);
-  if (!g.tap || g.tap === 'done' && had) return pauseNow();
+  if (!g.tap || g.tap === 'done' && E.count(S)) return;
   if (g.tap === 'finish' && E.el(S, t) < 10000) return toast('Acabas de empezar. Si quieres salir, usa la pausa.', null, 2500);
   const did = E.tap(S, t);
   if (did === 'next') { cancelCues(); if (S.end != null) { Au.play('end'); vib('end'); saveRun(); return ended(); } const k = E.seg(S).k === 'rest' ? 'rest' : 'go'; Au.play(k); vib(k); }
   else if (did) { Au.play('tap'); vib('tap'); const r = $('run'); r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); }
   saveRun(); paint();
 }
-function pauseNow() { E.pause(S, now()); cancelCues(); saveRun(); S.end != null ? ended() : paint(); }
 
 /* ---------- Resultado ---------- */
 function record() {
@@ -704,7 +725,7 @@ const itemOf = id => items.find(x => x.id === id);
 function paintEnd() {
   const x = itemOf(shown || hid), live = !shown && S; if (!x) return closeRun();
   const run = $('run'), top = run.scrollTop, keep = document.activeElement?.id;
-  run.classList.remove('prep', 'work', 'rest', 'did', 'paused', 'last', 'clock', 'txt', 'pop'); run.classList.add('end');
+  run.classList.remove('prep', 'work', 'rest', 'did', 'paused', 'wait', 'last', 'clock', 'txt', 'pop'); run.classList.add('end');
   document.querySelector('.face').hidden = true;
   let el = $('res'); if (!el) { el = document.createElement('div'); el.id = 'res'; run.prepend(el); }
   const rows = Array.isArray(x.rows) ? x.rows : [], max = Math.max(...rows.map(r => +r.v || 0), .001), ask = live && E.result(S).ask;
@@ -733,7 +754,7 @@ function updateRec() { const x = itemOf(hid); if (x && S) { Object.assign(x, rec
 /* ---------- Toques ---------- */
 const act = {
   tab(v) { V.tab = v; draw(); }, mode(v) { v === 'clock' ? openClock() : edit(cfgOf(v)); }, again() { start(lastCfg()); }, install() { install(); }, share() { share(V.ed.cfg); },
-  gotx() { V.got = V.sid = null; draw(); }, goted() { const c = V.got, id = V.sid; V.got = V.sid = null; edit(c, id); }, gotgo() { const c = V.got; V.got = V.sid = null; start(c); },
+  gotx() { V.got = V.sid = null; draw(); }, goted() { const c = V.got, id = V.sid; V.got = V.sid = null; edit(c, id); }, gotgo() { from = V.got; start(from); },
   gotsave() { const x = V.sid && itemOf(V.sid); if (x) { del(x); V.sid = null; } else { const c = V.got, y = { id: uid(), t: 'w', at: now(), n: c.name || head(c), cfg: copy(c) }; c.name = y.cfg.name = y.n; put(y); V.sid = y.id; toast('Guardado en Mis WODs'); } draw(); },
   wod(i) { edit(WODS[i].cfg); }, mine(id) { const x = itemOf(id); if (x) edit({ ...x.cfg, name: x.n }, id); },
   open(id) { shown = id; clk = false; $('run').hidden = false; $('app').inert = true; $('run').append($('toast')); size(); paintEnd(); $('run').scrollTop = 0; },
@@ -752,8 +773,8 @@ const act = {
   blkup(i) { const b = V.ed.cfg.blocks; b.splice(+i - 1, 0, b.splice(i, 1)[0]); redo(); }, blkdn(i) { const b = V.ed.cfg.blocks; b.splice(+i + 1, 0, b.splice(i, 1)[0]); redo(); },
   prep(v) { set.prep = +v; saveSet(); draw(); }, sw(k) { set[k] = !set[k]; saveSet(); if (k === 'loud') Au.session(); draw(); if (k === 'voice' && set.voice) speak('Voz activada'); if (k === 'vib') vib('go'); },
   test() { Au.unlock(); setTimeout(() => { ['tick', 'tick', 'tick'].forEach((t, i) => Au.play(t, i * .5)); Au.play('go', 1.5); }, 60); },
-  main() { mainTap(); }, pause() { pauseNow(); }, undo() { if (E.undo(S)) { tapAt = 0; saveRun(); paint(); } },
-  skip() { cancelCues(); E.skip(S, now()); saveRun(); S.end != null ? ended() : paint(); }, prev() { cancelCues(true); E.back(S, now()); saveRun(); paint(); },
+  main() { mainTap(); }, leave() { closeRun(); }, pause() { toggle(); }, undo() { if (E.undo(S)) { tapAt = 0; saveRun(); paint(); } },
+  skip() { if (!S.segs[S.i + 1]) return; cancelCues(); E.skip(S, now()); saveRun(); S.end != null ? ended() : paint(); }, prev() { cancelCues(true); E.back(S, now()); saveRun(); paint(); },
   redo() { const old = S; cancelCues(); start(old.cfg); toast('Reiniciado', ['Deshacer', () => { cancelCues(true); S = old; saveRun(); paint(); }], 6000); },
   stop() { if (S.t0 == null) return closeRun(); E.finish(S, now()); saveRun(); ended(); },
   mute() { Au.mute = !Au.mute; Au.level(); if (Au.mute) try { speaker?.cancel(); } catch {} paint(); },
@@ -782,7 +803,7 @@ document.addEventListener('click', e => {
   if ($('run').contains(e.target)) {
     if ($('toast').contains(e.target)) return;
     if (locked) { if (!b || b.dataset.a !== 'lock') toast('Bloqueado. Mantén pulsado el candado para soltarlo.', null, 2000); return; }
-    if (!b) { if (S && S.end == null && !shown) mainTap(); return; }
+    if (!b) { if (S && S.end == null && !shown) toggle(); return; }
   }
   if (b && !b.disabled) act[b.dataset.a]?.(b.dataset.v, b.dataset.k);
 });
@@ -814,8 +835,9 @@ document.addEventListener('keydown', e => {
   if (!kb && !$('sheet').hidden) { if (e.key === 'Escape') kbClose(); return; }
   if (kb) { if (/^\d$/.test(e.key)) key(e.key); else if (e.key === 'Backspace') key('<'); else if (e.key === 'Enter') { e.preventDefault(); kbClose(true); } else if (e.key === 'Escape') kbClose(); return; }
   if ($('run').hidden || !S || S.end != null || locked) { if (e.key === 'Escape' && (clk || shown || S?.end != null)) act.close(); return; }
-  if (e.key === ' ' || e.key === 'Enter') { if (e.target.closest('button:not(.main)')) return; e.preventDefault(); if (!e.repeat) { Au.unlock(); mainTap(); } }
-  else if (e.key === 'p' || e.key === 'Escape') { S.p == null ? pauseNow() : mainTap(); }
+  if (e.key === ' ' || e.key === 'Enter') { if (e.target.closest('button:not(.main)')) return; e.preventDefault(); if (!e.repeat) { Au.unlock(); e.key === ' ' && !S.w ? toggle() : mainTap(); } }
+  else if (S.w) { if (e.key === 'Escape') act.leave(); else if (e.key === 'm') act.mute(); }
+  else if (e.key === 'p' || e.key === 'Escape') toggle();
   else if (e.key === 'Backspace') act.undo(); else if (e.key === 'ArrowRight') act.skip(); else if (e.key === 'ArrowLeft') act.prev(); else if (e.key === 'm') act.mute();
 });
 addEventListener('resize', size);
@@ -832,7 +854,7 @@ function boot(d) {
     ({ S, rot, hid, reps, rx } = { reps: 0, rx: '', hid: null, ...r });
     const live = S.end == null; if (live) E.tick(S, now());
     if (S.end != null && live) { $('run').hidden = false; $('app').inert = true; $('run').append($('toast')); size(); ended(); }
-    else { openRun(); if (live) toast('Tu reloj seguía en marcha. Toca una vez para recuperar el sonido.', ['Vale', () => { Au.unlock(); Wake.on(); }], 6000); }
+    else { openRun(); if (live) toast('Tu reloj seguía en marcha. Toca «Vale» para recuperar el sonido.', ['Vale', () => { Au.unlock(); Wake.on(); }], 6000); }
   } else store('run', null);
   arrive(); sync();
 }
