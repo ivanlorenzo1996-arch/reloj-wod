@@ -11,7 +11,7 @@ const P = {
   back: 'M15 5l-7 7 7 7', modes: 'M4 5h16M4 12h16M4 19h9', wods: 'M5 4h14v16H5zM9 9h6M9 13h6', hist: 'M12 7v5l3 2M4.5 9A8 8 0 1 1 4 13M4 5v4h4', set: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6',
   star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z', minus: 'M5 12h14', plus: 'M5 12h14M12 5v14', pause: 'M8 5v14M16 5v14', undo: 'M8 5L4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11h-3',
   turn: 'M8 3h8v11H8zM4 9v9a3 3 0 0 0 3 3h12M16 18l3 3-3 3', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', snd: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11', mute: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5',
-  txt: 'M4 5h16v14H4zM8 10h8M8 14h5', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', prev: 'M18 5l-9 7 9 7zM6 5v14', next: 'M6 5l9 7-9 7zM18 5v14', again: 'M4.500 9A8 8 0 1 1 4 13M4 4v5h5', stop: 'M6 6h12v12H6z', go: 'M8 5l11 7-11 7z', up: 'M6 14l6-6 6 6', down: 'M6 10l6 6 6-6', x: 'M6 6l12 12M18 6L6 18', del: 'M9 6h11v12H9l-6-6zM12 10l4 4M16 10l-4 4',
+  txt: 'M4 5h16v14H4zM8 10h8M8 14h5', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', prev: 'M18 5l-9 7 9 7zM6 5v14', next: 'M6 5l9 7-9 7zM18 5v14', again: 'M4.500 9A8 8 0 1 1 4 13M4 4v5h5', stop: 'M6 6h12v12H6z', go: 'M8 5l11 7-11 7z', share: 'M12 15V4M8 7.500L12 3.500l4 4M6 11H5v9h14v-9h-1', up: 'M6 14l6-6 6 6', down: 'M6 10l6 6 6-6', x: 'M6 6l12 12M18 6L6 18', del: 'M9 6h11v12H9l-6-6zM12 10l4 4M16 10l-4 4',
 };
 const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 
@@ -177,7 +177,7 @@ async function sync() {
       });
       items.forEach(x => x.ok || push(x));
       saveItems();
-      if (!V.ed && !S && !clk && !shown && (V.tab === 'wods' || V.tab === 'hist')) draw();
+      if (!V.ed && !V.got && !S && !clk && !shown && (V.tab === 'wods' || V.tab === 'hist')) draw();
     }, () => { col = null; });
   } catch {}
 }
@@ -277,7 +277,7 @@ function toast(msg, act, ms = 4000) {
 }
 
 /* ---------- Pantallas de elegir y ajustar ---------- */
-const V = { tab: 'modes', ed: null };
+const V = { tab: 'modes', ed: null, got: null, sid: null };
 let S = null, clk = false, shown = null, rot = false, locked = false, showTxt = false;
 
 const lastCfg = () => { const c = load('last', null); return c && modern(c); };
@@ -286,11 +286,11 @@ const nameOf = c => c.name || E.names[c.m];
 const TABS = [['modes', 'Modos', 'modes'], ['wods', 'WODs', 'wods'], ['hist', 'Historial', 'hist'], ['set', 'Ajustes', 'set']];
 
 function draw() {
-  const keep = $('view').scrollTop, same = $('view').dataset.k === (V.ed ? 'ed' : V.tab);
-  $('tabs').hidden = !!V.ed;
+  const key = V.ed ? 'ed' : V.got ? 'got' : V.tab, keep = $('view').scrollTop, same = $('view').dataset.k === key;
+  $('tabs').hidden = !!(V.ed || V.got);
   $('tabs').innerHTML = TABS.map(([k, l, i]) => `<button data-a="tab" data-v="${k}" ${V.tab === k ? 'aria-current="page"' : ''}>${ico(i)}${l}</button>`).join('');
-  $('view').innerHTML = V.ed ? edView() : { modes: modesView, wods: wodsView, hist: histView, set: setView }[V.tab]();
-  $('view').dataset.k = V.ed ? 'ed' : V.tab;
+  $('view').innerHTML = V.ed ? edView() : V.got ? gotView() : { modes: modesView, wods: wodsView, hist: histView, set: setView }[V.tab]();
+  $('view').dataset.k = key;
   $('view').scrollTop = same ? keep : 0;
 }
 
@@ -351,7 +351,7 @@ function sumHTML(c) {
 const edCfg = () => V.ed.b == null ? V.ed.cfg : V.ed.cfg.blocks[V.ed.b];
 function edView() {
   const c = edCfg(), blk = V.ed.b != null, sv = !blk && V.ed.sid && items.some(x => x.id === V.ed.sid);
-  return `<div class="ed solo"><div class="head"><button class="ic" data-a="back" aria-label="Volver">${ico('back')}</button><h1>${esc(blk ? E.names[c.m] : nameOf(c))}</h1>${blk ? '' : `<button class="ic ${sv ? 'on' : ''}" data-a="star" aria-pressed="${!!sv}" aria-label="${sv ? 'Quitar de Mis WODs' : 'Guardar en Mis WODs'}">${ico('star')}</button>`}</div>
+  return `<div class="ed solo"><div class="head"><button class="ic" data-a="back" aria-label="Volver">${ico('back')}</button><h1>${esc(blk ? E.names[c.m] : nameOf(c))}</h1>${blk ? '' : `<button class="ic" data-a="share" aria-label="Compartir este WOD">${ico('share')}</button><button class="ic ${sv ? 'on' : ''}" data-a="star" aria-pressed="${!!sv}" aria-label="${sv ? 'Quitar de Mis WODs' : 'Guardar en Mis WODs'}">${ico('star')}</button>`}</div>
     <div class="body"><p class="say" id="say">${esc(say(c))}</p><div class="fields" id="fields">${fieldsHTML()}</div></div>
     <div class="foot"><div class="in"><div class="sum" id="sum">${sumHTML(c)}</div>${blk ? `<button class="btn w" data-a="back">Listo</button>` : `<button class="btn p" data-a="start">Empezar</button>`}</div></div></div>`;
 }
@@ -367,14 +367,8 @@ function redo(all = true) {
 }
 function edit(cfg, sid) { V.ed = { cfg: copy(modern(cfg)), sid: sid || null, b: null }; draw(); }
 const fieldOf = k => FIELDS[edCfg().m].find(x => x.k === k);
-function setVal(x, v) {
-  const c = edCfg();
-  if (x.t === 'time' || x.t === 'int') {
-    v = Math.round(v) || 0;
-    v = v <= 0 && x.zero ? 0 : Math.min(x.max, Math.max(x.min || (x.t === 'time' ? 5 : 1), v));
-  }
-  c[x.k] = v; redo();
-}
+function fix(x, v) { v = Math.round(v) || 0; return v <= 0 && x.zero ? 0 : Math.min(x.max, Math.max(x.min || (x.t === 'time' ? 5 : 1), v)); }
+function setVal(x, v) { edCfg()[x.k] = x.t === 'time' || x.t === 'int' ? fix(x, v) : v; redo(); }
 function stepVal(k, dir) {
   const x = fieldOf(k), v = edCfg()[k];
   if (x.t === 'int') return setVal(x, v + dir);
@@ -401,11 +395,76 @@ function kbShow() {
 function kbClose(ok) { if (ok && kb.s) { const x = kb.x, v = kbVal(); kb = null; $('sheet').hidden = true; setVal(x, v); } kb = null; $('sheet').hidden = true; }
 function key(v) { if (v === '<') kb.s = kb.s.slice(0, -1); else if ((kb.s + v).length <= (kb.x.t === 'int' ? 2 : 5)) kb.s = (kb.s + v).replace(/^0+/, ''); kbShow(); }
 
+/* ---------- Compartir un WOD: viaja entero dentro del enlace, detrás de la almohadilla, así que no pasa por ningún servidor ---------- */
+const MAXT = 3000;
+const slim = c => {
+  const o = { m: c.m }, d = DEF[c.m] || {};
+  for (const k in c) if (k !== 'm' && k !== 'blocks' && c[k] !== '' && c[k] != null && c[k] !== d[k]) o[k] = c[k];
+  if (c.m === 'combo') o.blocks = c.blocks.map(slim);
+  return o;
+};
+const pack = c => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(slim(c))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/* Lo que llega en un enlace puede venir manipulado: solo pasan modos y campos conocidos, con sus límites. */
+function safe(r, deep) {
+  if (!r || typeof r !== 'object' || !(deep ? ADD : MODES).includes(r.m) || !FIELDS[r.m]) return null;
+  const c = { m: r.m, ...copy(DEF[r.m]) }, has = k => Object.hasOwn(r, k), str = (k, n) => has(k) && typeof r[k] === 'string' ? r[k].slice(0, n) : '';
+  for (const x of FIELDS[r.m]) {
+    if (x.t === 'area') c[x.k] = str(x.k, MAXT);
+    else if (!x.k || !has(x.k)) continue;
+    else if (x.t === 'pick') { if (x.o.some(o => o[0] === r[x.k])) c[x.k] = r[x.k]; }
+    else if (Number.isFinite(r[x.k])) c[x.k] = fix(x, r[x.k]);
+  }
+  if (str('txt', MAXT)) c.txt = str('txt', MAXT);
+  if (r.m === 'combo') {
+    if (!Array.isArray(r.blocks) || !r.blocks.length || r.blocks.length > 60) return null;
+    c.blocks = r.blocks.map(b => safe(b, true));
+    if (c.blocks.includes(null)) return null;
+  }
+  if (!deep) { c.name = str('name', 60).trim(); if (pieces(c) > 3000) return null; }
+  return c;
+}
+const pieces = c => c.m === 'combo' ? c.times * c.blocks.reduce((a, b) => a + pieces(b), 0) : (c.rounds || 1) * (c.sets || 1) * (c.blocks || 1) * 2;
+function unpack(s) {
+  try { return safe(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0))))); } catch { return null; }
+}
+const head = c => [E.names[c.m], desc(c)].filter(Boolean).join(', ');
+function share(c) {
+  if ([c, ...(c.m === 'combo' ? c.blocks : [])].some(x => (x.txt || '').length > MAXT || (x.st || '').length > MAXT)) return toast('La pizarra es demasiado larga para un enlace.');
+  if (!E.compile(c).length) return toast('Añade al menos un bloque.');
+  const url = location.origin + location.pathname + '#wod=' + pack(c);
+  const text = [c.name ? `${c.name} (${head(c)})` : head(c), c.txt || c.st || ''].filter(Boolean).join('\n');
+  const cp = () => Promise.resolve(navigator.clipboard?.writeText(`${text}\n\n${url}`) ?? Promise.reject()).then(() => toast('Enlace copiado. Pégalo donde quieras.'), () => {
+    $('sheet').hidden = false;
+    $('sheet').innerHTML = `<div class="pn one" role="dialog" aria-label="Enlace del WOD"><div class="hd"><span>Copia este enlace</span><button class="ic" data-a="kbx" aria-label="Cerrar">${ico('x')}</button></div><textarea id="lnk" rows="5" readonly>${esc(url)}</textarea><button class="btn w ok" data-a="kbx">Listo</button></div>`;
+    $('lnk').select();
+  });
+  if (!navigator.share) return cp();
+  navigator.share({ title: c.name || E.names[c.m], text, url }).catch(e => { if (e?.name !== 'AbortError') cp(); });
+}
+/* Llega un enlace: al abrir la app o con ella ya abierta. Nunca interrumpe un reloj en marcha. */
+function arrive() {
+  const h = /^#wod=([\w-]+)/.exec(location.hash); if (!h) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+  const c = unpack(h[1]);
+  if (!c) return toast('Este enlace no trae un WOD que se pueda abrir.', null, 5000);
+  if (V.ed) leaveEd();
+  kbClose(); V.ed = null; V.got = c; draw();
+  if (!$('run').hidden) toast('Te han pasado un WOD. Lo verás al cerrar esta pantalla.', null, 5000);
+}
+addEventListener('hashchange', arrive);
+function gotView() {
+  const c = V.got, tx = c.txt || c.st || '', sv = V.sid && items.some(x => x.id === V.sid);
+  return `<div class="ed solo"><div class="head"><button class="ic" data-a="gotx" aria-label="Volver">${ico('back')}</button><span class="lb">Te han pasado un WOD</span></div>
+    <div class="body got"><h1>${esc(nameOf(c))}</h1><p class="say">${esc(c.name ? head(c) : desc(c))}</p>${tx ? `<pre>${esc(tx)}</pre>` : ''}${c.m === 'combo' ? `<div class="list">${c.blocks.map(b => `<div class="li"><div><b>${E.names[b.m]}</b><br><span>${esc([desc(b), b.txt || b.st].filter(Boolean).join('. ').replace(/\n/g, ', '))}</span></div></div>`).join('')}</div>` : ''}
+      <div class="two"><button class="btn sm" data-a="gotsave" aria-pressed="${!!sv}">${sv ? 'Guardado' : 'Guardar'}</button><button class="btn sm" data-a="goted">Ajustar</button></div></div>
+    <div class="foot"><div class="in"><div class="sum">${sumHTML(c)}</div><button class="btn p" data-a="gotgo">Empezar</button></div></div></div>`;
+}
+
 /* ---------- Instalar: en Android lo ofrece el navegador; en iPhone solo se puede explicar ---------- */
 let offer = null, got = false;
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), droid = /Android/.test(navigator.userAgent);
 const canInstall = () => !matchMedia('(display-mode: standalone)').matches && !navigator.standalone && !got && !!(offer || iOS || droid);
-const home = () => { if (!V.ed && V.tab === 'modes' && $('run').hidden) draw(); };
+const home = () => { if (!V.ed && !V.got && V.tab === 'modes' && $('run').hidden) draw(); };
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; home(); });
 addEventListener('appinstalled', () => { offer = null; got = true; home(); toast('Instalada. Ábrela desde el icono de tu móvil.'); });
 function install() {
@@ -672,10 +731,12 @@ function updateRec() { const x = itemOf(hid); if (x && S) { Object.assign(x, rec
 
 /* ---------- Toques ---------- */
 const act = {
-  tab(v) { V.tab = v; draw(); }, mode(v) { v === 'clock' ? openClock() : edit(cfgOf(v)); }, again() { start(lastCfg()); }, install() { install(); },
+  tab(v) { V.tab = v; draw(); }, mode(v) { v === 'clock' ? openClock() : edit(cfgOf(v)); }, again() { start(lastCfg()); }, install() { install(); }, share() { share(V.ed.cfg); },
+  gotx() { V.got = V.sid = null; draw(); }, goted() { const c = V.got, id = V.sid; V.got = V.sid = null; edit(c, id); }, gotgo() { const c = V.got; V.got = V.sid = null; start(c); },
+  gotsave() { const x = V.sid && itemOf(V.sid); if (x) { del(x); V.sid = null; } else { const c = V.got, y = { id: uid(), t: 'w', at: now(), n: c.name || head(c), cfg: copy(c) }; c.name = y.cfg.name = y.n; put(y); V.sid = y.id; toast('Guardado en Mis WODs'); } draw(); },
   wod(i) { edit(WODS[i].cfg); }, mine(id) { const x = itemOf(id); if (x) edit({ ...x.cfg, name: x.n }, id); },
   open(id) { shown = id; clk = false; $('run').hidden = false; $('app').inert = true; $('run').append($('toast')); size(); paintEnd(); $('run').scrollTop = 0; },
-  back() { if (V.ed.b != null) { V.ed.b = null; draw(); } else { const c = V.ed.cfg; if (!c.name) { const { name, ...r } = c; store('cfg.' + c.m, r); } saveEdited(); V.ed = null; draw(); } },
+  back() { if (V.ed.b != null) { V.ed.b = null; draw(); } else { leaveEd(); V.ed = null; draw(); } },
   start() { saveEdited(); const c = copy(V.ed.cfg); c.name = c.name?.trim() || ''; start(c); },
   star() {
     const c = V.ed.cfg, x = V.ed.sid && itemOf(V.ed.sid);
@@ -708,6 +769,7 @@ const act = {
     navigator.clipboard?.writeText(t).then(() => toast('Resultado copiado'), () => toast('No he podido copiarlo'));
   },
 };
+function leaveEd() { const { name, ...r } = V.ed.cfg; if (!name) store('cfg.' + r.m, r); saveEdited(); }
 function saveEdited() { const x = V.ed.sid && itemOf(V.ed.sid); if (!x) return; const c = copy(V.ed.cfg), n = c.name?.trim() || x.n; if (JSON.stringify(c) !== JSON.stringify(x.cfg) || n !== x.n) { x.cfg = c; x.n = n; put(x); } }
 
 let held = false, holdT = 0;
@@ -771,7 +833,7 @@ function boot(d) {
     if (S.end != null && live) { $('run').hidden = false; $('app').inert = true; $('run').append($('toast')); size(); ended(); }
     else { openRun(); if (live) toast('Tu reloj seguía en marcha. Toca una vez para recuperar el sonido.', ['Vale', () => { Au.unlock(); Wake.on(); }], 6000); }
   } else store('run', null);
-  sync();
+  arrive(); sync();
 }
 const hot = window.claude?.hot;
 try { hot?.snapshot?.(() => ({ tab: V.tab, ed: V.ed })); } catch {}

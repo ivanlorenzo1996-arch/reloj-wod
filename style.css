@@ -95,6 +95,11 @@ textarea::placeholder,input::placeholder{color:#8c8f97}
 .sw[aria-checked=true]{background:var(--blue)}.sw[aria-checked=true]::after{transform:translateX(24px);background:#fff}
 input[type=range]{width:100%;height:44px;accent-color:var(--blue)}
 
+.got{display:grid;gap:14px;align-content:start}.got h1{font-size:clamp(34px,11vw,56px);overflow-wrap:anywhere;margin-top:8px}.got .say{margin:0;font-size:18px}.got .list{margin:0}
+.got pre{margin:0;font:inherit;font-size:22px;font-weight:600;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--mat);padding:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#lnk{word-break:break-all}
+
 /* Reloj en marcha */
 #run{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;overflow:clip;container-type:size;user-select:none;-webkit-user-select:none;touch-action:manipulation;
   --bg:var(--blue2);--fg:var(--blue);--tx:#fff;background:var(--bg);color:var(--tx);z-index:5}
