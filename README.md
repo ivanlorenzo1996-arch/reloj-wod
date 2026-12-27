@@ -1,8 +1,8 @@
-# Reloj WOD
+# 3-2-1 TIME
 
-Reloj de entrenamiento para el móvil: For Time, AMRAP, EMOM, Tabata, intervalos, Fight Gone Bad, Death By, escaleras, relevos, WODs combinados y más. Funciona en vertical y horizontal, y sin conexión una vez instalado.
+Reloj de entrenamiento para el móvil: For Time, AMRAP, EMOM, Tabata, intervalos, descanso espejo, WODs combinados, cuenta atrás, cronómetro y hora. Funciona en vertical y horizontal, y sin conexión una vez instalado.
 
-Para instalarlo, abre la dirección de la app en Safari (iPhone) o Chrome (Android) y elige «Añadir a pantalla de inicio». Tu historial se guarda solo en tu móvil.
+Para instalarlo, abre la dirección de la app en Safari (iPhone) o Chrome (Android) y elige «Añadir a pantalla de inicio», o toca «Instalar» en la portada. Tu historial se guarda solo en tu móvil.
 
 Si cambias algún archivo, cambia también el valor de `V` en `sw.js` para que los móviles descarguen la versión nueva.
 

@@ -1,5 +1,5 @@
 /* Copia la app entera al instalarse y la sirve desde el móvil. Si cambias algún archivo, cambia también V. */
-const V = 'reloj-wod-97a8e2a3b4';
+const V = 'reloj-wod-2e29d73eeb';
 const FILES = ['./', 'style.css', 'pwa.js', 'engine.js', 'app.js', 'archivo.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('reloj-wod-') && n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));

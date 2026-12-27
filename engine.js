@@ -13,14 +13,6 @@ const Engine = (() => {
     return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
   };
 
-  function ladderSteps(c) {
-    const lo = Math.min(c.from, c.to), hi = Math.max(c.from, c.to), st = Math.max(5, c.step), up = [];
-    for (let v = lo; v <= hi && up.length < 60; v += st) up.push(v);
-    if (c.shape === 'down') return up.reverse();
-    if (c.shape === 'updown') return up.concat(up.slice(0, -1).reverse());
-    return up;
-  }
-
   const build = {
     fortime: c => [work({ lab: 'For Time', d: c.cap || null, up: true, R: c.rounds || 0, tap: c.rounds ? 'round' : 'finish' })],
     amrap(c) {
@@ -38,27 +30,6 @@ const Engine = (() => {
     },
     tabata: c => intervals(c),
     intervals: c => intervals(c),
-    fgb(c) {
-      const st = lines(c.st), n = st.length || c.n, o = [];
-      for (let r = 1; r <= c.rounds; r++) {
-        for (let j = 0; j < n; j++) o.push(work({ lab: 'Estación ' + (j + 1), st: st[j], d: c.work, tap: 'rep', r, R: c.rounds, e: j + 1, E: n }));
-        if (r < c.rounds && c.rest) o.push(rest(c.rest, { r, R: c.rounds }));
-      }
-      return o;
-    },
-    deathby(c) {
-      const o = [];
-      for (let r = 1; r <= 60; r++) o.push(work({ lab: 'Death By', st: lines(c.st)[0], d: c.every, tap: 'done', r, reps: c.start + (r - 1) * c.inc }));
-      return o;
-    },
-    ladder(c) {
-      const v = ladderSteps(c), st = lines(c.st), o = [];
-      v.forEach((d, i) => {
-        o.push(work({ lab: 'Escalera', d, r: i + 1, R: v.length, st: st[i % (st.length || 1)] }));
-        if (i < v.length - 1 && c.rest) o.push(rest(c.rest, { r: i + 1, R: v.length }));
-      });
-      return o;
-    },
     ratio(c) {
       const o = [];
       for (let r = 1; r <= c.rounds; r++) {
@@ -66,19 +37,6 @@ const Engine = (() => {
         if (r < c.rounds) o.push(rest(null, { dyn: c.ratio / 100, r, R: c.rounds }));
       }
       return o;
-    },
-    sets(c) {
-      const o = [];
-      for (let r = 1; r <= c.rounds; r++) {
-        o.push(work({ lab: 'Serie', up: true, tap: 'next', r, R: c.rounds }));
-        if (r < c.rounds) o.push(rest(c.rest, { r, R: c.rounds }));
-      }
-      return o;
-    },
-    pairs(c) {
-      const st = lines(c.st), n = Math.max(2, st.length || c.n), names = [];
-      for (let i = 0; i < n; i++) names.push(st[i] || 'Atleta ' + (i + 1));
-      return [work({ lab: 'Por parejas', d: c.dur || null, up: !c.dur, tap: 'turn', names })];
     },
     countdown: c => [work({ lab: 'Cuenta atrás', d: c.dur })],
     stopwatch: () => [work({ lab: 'Cronómetro', up: true, tap: 'lap', dec: true })],
@@ -88,6 +46,8 @@ const Engine = (() => {
       for (let t = 0; t < (c.times || 1); t++) (c.blocks || []).forEach((b, i) => {
         for (const s of build[b.m](b)) o.push({ ...s, b: i, v: t, txt: b.txt || '' });
       });
+      /* Al repetir los bloques, el descanso que cierra la última vuelta sobra. */
+      while (c.times > 1 && o.length > 1 && o.at(-1).k === 'rest') o.pop();
       return o;
     },
   };
@@ -241,22 +201,8 @@ const Engine = (() => {
       const full = reached.filter(x => S.durs[x.i] >= x.g.d * 1000 - 5 || count(S, x.i)).length;
       r.hi = true; r.v = full; r.main = `${full}/${c.rounds}`; r.lab = 'Rondas';
       r.rows = reached.filter(x => count(S, x.i)).map(x => ({ l: x.g.st ? `${x.g.r}. ${x.g.st}` : 'Ronda ' + x.g.r, v: splits(S, x.i)[0] }));
-    } else if (c.m === 'deathby') {
-      const full = reached.filter(x => S.durs[x.i] >= x.g.d * 1000 - 5 || count(S, x.i)).length;
-      r.hi = true; r.ask = 'reps'; r.v = full + Math.min(reps, 999) / 1000; r.main = reps ? `${full}+${reps}` : `${full}`; r.lab = reps ? 'Rondas + reps' : 'Rondas completas';
-      r.rows = reached.filter(x => count(S, x.i)).map(x => ({ l: x.g.reps + ' reps', v: splits(S, x.i)[0] }));
-    } else if (c.m === 'fgb') {
-      const n = S.log.length + reps; r.hi = true; r.ask = 'reps'; r.v = n; r.main = `${n}`; r.lab = 'Repeticiones';
-      const by = {}; reached.forEach(x => { const k = x.g.st || x.g.lab; by[k] = (by[k] || 0) + count(S, x.i); });
-      if (S.log.length) r.rows = Object.entries(by).map(([l, v]) => ({ l, v, t: many(v, 'rep') }));
-    } else if (c.m === 'ratio' || c.m === 'sets') {
-      r.rows = reached.map(x => ({ l: (c.m === 'sets' ? 'Serie ' : 'Ronda ') + x.g.r, v: S.durs[x.i] / 1000 }));
-    } else if (c.m === 'pairs') {
-      const names = S.segs[first].names, sum = names.map(() => 0), turns = names.map(() => 0), a = splits(S, first);
-      const last = S.log.length ? S.log[S.log.length - 1].e : 0;
-      a.push(Math.max(0, (S.durs[first] || 0) - last) / 1000);
-      a.forEach((v, j) => { sum[j % names.length] += v; turns[j % names.length]++; });
-      r.rows = names.map((l, j) => ({ l, v: sum[j], t: `${fmt(sum[j])} en ${turns[j]} ${turns[j] === 1 ? 'turno' : 'turnos'}` }));
+    } else if (c.m === 'ratio') {
+      r.rows = reached.map(x => ({ l: 'Ronda ' + x.g.r, v: S.durs[x.i] / 1000 }));
     } else if (c.m === 'stopwatch') {
       r.lab = 'Tiempo'; r.rows = splits(S, first).map((v, j) => ({ l: 'Vuelta ' + (j + 1), v }));
     } else if (c.m === 'combo') {
@@ -267,13 +213,15 @@ const Engine = (() => {
         const x = by[k] = by[k] || { m, t: 0, n: 0, g };
         x.t += S.durs[i] / 1000; x.n += count(S, i);
       });
-      r.rows = Object.values(by).map(x => ({ l: Engine.names[x.m] + (c.times > 1 ? `, vuelta ${x.g.v + 1}` : ''), v: x.t, t: x.m === 'amrap' ? many(x.n, 'ronda') : x.m === 'fgb' && x.n ? many(x.n, 'rep') : fmt(x.t) }));
+      r.rows = Object.values(by).map(x => ({ l: Engine.names[x.m] + (c.times > 1 ? `, vuelta ${x.g.v + 1}` : ''), v: x.t, t: x.m === 'amrap' ? many(x.n, 'ronda') : fmt(x.t) }));
     } else if (S.how === 'time') r.lab = 'Completado';
     return r;
   }
 
-  const names = { fortime: 'For Time', amrap: 'AMRAP', emom: 'EMOM', tabata: 'Tabata', intervals: 'Intervalos', fgb: 'Fight Gone Bad', deathby: 'Death By', ladder: 'Escalera', ratio: 'Descanso espejo', sets: 'Series y descanso', pairs: 'Por parejas', countdown: 'Cuenta atrás', stopwatch: 'Cronómetro', combo: 'WOD combinado', clock: 'Hora', rest: 'Descanso' };
+  /* Los cinco últimos ya no se pueden elegir: solo dan nombre a los entrenos antiguos del historial. */
+  const names = { fortime: 'For Time', amrap: 'AMRAP', emom: 'EMOM', tabata: 'Tabata', intervals: 'Intervalos', ratio: 'Descanso espejo', countdown: 'Cuenta atrás', stopwatch: 'Cronómetro', combo: 'WOD combinado', clock: 'Hora', rest: 'Descanso',
+    fgb: 'Fight Gone Bad', deathby: 'Death By', ladder: 'Escalera', sets: 'Series y descanso', pairs: 'Por parejas' };
 
-  return { names, lines, fmt, ladderSteps, compile, total, create, seg, el, elapsed, tick, pause, resume, tap, undo, skip, back, finish, reopen, canReopen, shown, remaining, cues, count, splits, result };
+  return { names, lines, fmt, compile, total, create, seg, el, elapsed, tick, pause, resume, tap, undo, skip, back, finish, reopen, canReopen, shown, remaining, cues, count, splits, result };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
